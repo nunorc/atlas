@@ -1,0 +1,37 @@
+{{- /* Link render hook: point ../ links at the GitHub repo and sibling .md links at their pages; leave the rest as written. */ -}}
+
+{{- $dest   := .Destination -}}
+{{- $repo   := .Page.Site.Params.repo   | default "https://github.com/nunorc/atlas" -}}
+{{- $branch := .Page.Site.Params.branch | default "main" -}}
+{{- $url    := $dest -}}
+
+{{- $parts := split $dest "#" -}}
+{{- $path  := index $parts 0 -}}
+{{- $frag  := "" -}}
+{{- if gt (len $parts) 1 -}}
+  {{- $frag = printf "#%s" (index $parts 1) -}}
+{{- end -}}
+
+{{- if or (hasPrefix $dest "http://") (hasPrefix $dest "https://") (hasPrefix $dest "mailto:") (hasPrefix $dest "#") -}}
+  {{- /* external, or an anchor within this page */ -}}
+
+{{- else if hasPrefix $path "../" -}}
+  {{- $rel := strings.TrimPrefix "../" $path -}}
+  {{- if eq $rel "README.md" -}}
+    {{- $url = printf "%s%s" .Page.Site.Home.RelPermalink $frag -}}
+  {{- else if hasSuffix $rel "/" -}}
+    {{- $url = printf "%s/tree/%s/%s" $repo $branch $rel -}}
+  {{- else -}}
+    {{- $url = printf "%s/blob/%s/%s%s" $repo $branch $rel $frag -}}
+  {{- end -}}
+
+{{- else if hasSuffix $path ".md" -}}
+  {{- with .Page.GetPage $path -}}
+    {{- $url = printf "%s%s" .RelPermalink $frag -}}
+  {{- else -}}
+    {{- warnf "render-link: %q in %s resolves to no page" $dest $.Page.File.Path -}}
+  {{- end -}}
+{{- end -}}
+
+<a href="{{ $url | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text | safeHTML }}</a>
+{{- /**/ -}}

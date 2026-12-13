@@ -1,0 +1,9 @@
+{{- /* Image render hook: rewrite the pages' relative images/<file> paths to the site's /images/ mount. */ -}}
+
+{{- $src := .Destination -}}
+{{- if hasPrefix $src "images/" -}}
+  {{- $src = relURL $src -}}
+{{- end -}}
+
+<img src="{{ $src | safeURL }}" alt="{{ .PlainText }}"{{ with .Title }} title="{{ . }}"{{ end }} loading="lazy">
+{{- /**/ -}}

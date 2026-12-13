@@ -1,0 +1,125 @@
+# ATLAS docs site: Hugo config lives in docs/site/, the markdown stays plain in docs/.
+# Build from the repo root: `hugo server --config docs/site/hugo.toml` (or `hugo ... --minify`).
+
+baseURL       = 'https://nunorc.github.io/atlas/'
+title         = 'ATLAS'
+theme         = 'hextra'              # a submodule under themesDir, pinned to a release tag
+themesDir     = 'docs/site/themes'
+publishDir    = 'build/site'          # inside build/, which is already gitignored
+resourceDir   = 'build/hugo-resources'
+enableGitInfo = true                  # 'Last updated' is the page's last commit date
+
+# no taxonomies: Hugo declares tags/categories by default and would publish empty trees for them
+disableKinds = ['taxonomy', 'term']
+
+# ---------------------------------------------------------------------------
+# docs/ stays flat, one page per top-bar section; each file's name is its URL (renaming one changes it).
+# ---------------------------------------------------------------------------
+
+[[module.mounts]]
+source = 'docs/index.md'
+target = 'content/_index.md'          # Hugo's home page; docs/ keeps index.md for in-repo reading
+
+[[module.mounts]]
+source = 'docs'
+target = 'content'                    # sidebar order comes from each page's weight
+files  = ['quickstart.md', 'core.md', 'backends.md', 'interfaces.md', 'development.md']
+
+[[module.mounts]]
+source = 'docs/images'
+target = 'static/images'              # screenshots, if any; render-image.html rewrites images/ paths here
+
+[[module.mounts]]
+source = 'docs/site/layouts'
+target = 'layouts'                    # render hooks, footer partial
+
+[[module.mounts]]
+source = 'docs/site/assets'
+target = 'assets'                     # css/custom.css, appended after the theme's stylesheet
+
+# ---------------------------------------------------------------------------
+
+# the pages sit at the content root: type 'docs' (set here, not in docs/index.md) gives the home page a sidebar
+[[cascade]]
+  type = 'docs'
+
+# no [markup.tableOfContents]: Hextra builds its own table of contents and ignores that block
+[markup]
+[markup.goldmark.renderer]
+  unsafe = true                       # let raw HTML through, as GitHub's renderer does
+[markup.highlight]
+  noClasses = false                   # use Hextra's light/dark Chroma stylesheet; inlined colours never adapt
+
+# the top bar lists the same pages as the sidebar, one per section; pageRef rather than url survives a baseURL change
+[[menu.main]]
+  name    = 'Quickstart'
+  pageRef = '/quickstart'
+  weight  = 10
+[[menu.main]]
+  name    = 'Core'
+  pageRef = '/core'
+  weight  = 20
+[[menu.main]]
+  name    = 'Backends'
+  pageRef = '/backends'
+  weight  = 30
+[[menu.main]]
+  name    = 'Interfaces'
+  pageRef = '/interfaces'
+  weight  = 40
+[[menu.main]]
+  name    = 'Development'
+  pageRef = '/development'
+  weight  = 50
+[[menu.main]]
+  name    = 'Search'
+  weight  = 60
+  [menu.main.params]
+    type = 'search'
+[[menu.main]]
+  name   = 'GitHub'
+  url    = 'https://github.com/nunorc/atlas'
+  weight = 70
+  [menu.main.params]
+    icon = 'github'
+
+[params]
+  description        = 'A generic LangChain tool-calling agent with a pluggable backend.'
+  displayUpdatedDate = true            # uses enableGitInfo above
+  dateFormat         = 'January 2, 2006'
+
+  # where these docs live; layouts/_markup/render-link.html rewrites in-repo links in docs/*.md to blob/tree URLs
+  repo   = 'https://github.com/nunorc/atlas'
+  branch = 'main'
+
+  # use the whole window (80rem left ~48rem for text); assets/css/custom.css caps the reading column instead
+  [params.page]
+    width = 'full'
+
+  [params.navbar]
+    displayTitle = true
+    displayLogo  = false
+    width        = 'full'             # match the page, or the bar floats narrower than it
+
+  [params.theme]
+    default       = 'system'
+    displayToggle = true
+
+  # theme footer lines off: layouts/_partials/custom/footer.html renders the footer and reads the author below
+  [params.footer]
+    enable           = true
+    displayCopyright = false
+    displayPoweredBy = false
+    width            = 'full'
+    author           = 'Nuno Carvalho'
+
+  [params.search]
+    enable = true
+    type   = 'flexsearch'
+    [params.search.flexsearch]
+      index    = 'content'
+      tokenize = 'forward'
+
+  # no 'Edit this page' link: the GitHub menu entry already leads to the repository
+  [params.editURL]
+    enable = false

@@ -1,0 +1,30 @@
+services:
+  atlas:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: atlas
+    restart: unless-stopped
+    ports:
+      # Same port inside and out, since the server listens on ATLAS_PORT.
+      - "${ATLAS_PORT:-9141}:${ATLAS_PORT:-9141}"
+    # Optional; every .env variable (incl. backend-specific ones) reaches the container.
+    env_file:
+      - path: .env
+        required: false
+    # Generic defaults; these beat env_file, and the shell beats .env.
+    environment:
+      # Must listen on all interfaces for the port mapping to work.
+      - ATLAS_HOST=0.0.0.0
+      - ATLAS_PORT=${ATLAS_PORT:-9141}
+      - ATLAS_PASSWORD=${ATLAS_PASSWORD:-atlas}
+      - ATLAS_BACKEND=${ATLAS_BACKEND:-sim-ops-ng}
+      # sim-ops-ng API as seen from the container (127.0.0.1 would be the container).
+      - ATLAS_BACKEND_SIM_API_URL=${ATLAS_BACKEND_SIM_API_URL:-http://host.docker.internal:8080}
+      - ATLAS_LLM_PROVIDER=${ATLAS_LLM_PROVIDER:-openrouter}
+      # Empty = the provider's default (atlas/llm.py); ollama/opencode then fail clearly.
+      - ATLAS_LLM_MODEL=${ATLAS_LLM_MODEL:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

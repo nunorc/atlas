@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atlas"
+version = "0.0.1"
+description = "A generic LangChain tool-calling agent with a pluggable backend"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    # create_agent / langchain.agents.middleware only exist in LangChain 1.x.
+    "langchain>=1.0",
+    "langchain-core>=1.0",
+    "langchain-openai>=1.0",
+    "pydantic>=2",
+    "fastapi>=0.116.1",
+    "uvicorn>=0.35.0",
+    "websockets>=15.0.1",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+    "matplotlib>=3.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["atlas"]
+
+[dependency-groups]
+dev = [
+    # starlette.testclient's preferred HTTP client (warns when only httpx is installed).
+    "httpx2>=2.16.0",
+    "pylint>=4.0.8",
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["atlas"]
+
+[tool.pylint."messages control"]
+disable = [
+    # Docstrings only where behaviour is non-obvious.
+    "missing-class-docstring",
+    "missing-function-docstring",
+    # Protocol stubs keep an explicit `...` next to their docstring.
+    "unnecessary-ellipsis",
+    # Small single-purpose wrapper classes (e.g. Assistant) are normal here.
+    "too-few-public-methods",
+    # Test modules are self-contained, so `_main()` runners repeat.
+    "duplicate-code",
+]

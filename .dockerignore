@@ -1,0 +1,11 @@
+.venv
+__pycache__
+**/__pycache__
+.git
+.github
+.env
+*.local.md
+.pytest_cache
+.DS_Store
+docs/
+build/

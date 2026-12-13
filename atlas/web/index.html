@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" class="ui-pending">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATLAS | AI Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&display=swap" />
+  <style>
+    :root {
+      --bg: #1d2835;
+      --panel: #28292b;
+      --header: rgba(29, 40, 53, 0.95);
+      --border: rgba(255, 255, 255, 0.12);
+      --theme: #3cd2a5;       /* teal accent */
+      --theme-hover: #5fe0bb;
+      --danger: #ff6060;
+      --text: #e8ecf1;
+      --muted: #98a4b3;
+      --on-accent: #0d1320;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%;
+      color: var(--text);
+      font-family: 'Chakra Petch', sans-serif; font-size: 1rem;
+    }
+    /* Navy gradient over the backend's optional background image (applyUi). */
+    html {
+      --bg-gradient: linear-gradient(180deg, rgba(50, 70, 80, 0.9) 0%, rgba(13, 16, 27, 1) 100%);
+      background-color: var(--bg);
+      background-image: var(--bg-gradient);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: cover;
+      background-attachment: fixed;
+    }
+    body { display: flex; flex-direction: column; background: none; }
+
+    header.app-header {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.6rem 1rem;
+      background: var(--header); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    header.app-header .title { font-weight: 700; letter-spacing: 0.04em; }
+    header.app-header .sub { color: var(--muted); font-size: 0.8em; }
+    .spacer { flex: 1; }
+    .conn { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.8em; }
+    #status-dot { width: 10px; height: 10px; border-radius: 50%; background: #555; }
+    #status-dot.connected { background: var(--theme); box-shadow: 0 0 6px var(--theme); }
+    #status-dot.disconnected { background: var(--danger); }
+
+    main {
+      flex: 1; display: flex; flex-direction: column;
+      width: 100%; max-width: 820px; margin: 0 auto; padding: 1rem; gap: 0.75rem;
+      min-height: 0;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .panel-header {
+      font-weight: 700; font-size: 0.875em; text-align: center;
+      padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border);
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    #log {
+      flex: 1; overflow-y: auto; padding: 0.85rem;
+      display: flex; flex-direction: column; gap: 0.6rem;
+    }
+    .msg { max-width: 85%; padding: 0.5rem 0.75rem; border-radius: 8px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+    .msg.user { align-self: flex-end; background: var(--theme); color: var(--on-accent); }
+    .msg.bot  { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); }
+    .msg.bot.thinking { color: var(--muted); font-style: italic; }
+    .msg .who { display: block; font-size: 0.7em; opacity: 0.7; margin-bottom: 0.15rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .msg img.chart { display: block; max-width: 100%; margin-top: 0.4rem; border: 1px solid var(--border); border-radius: 6px; }
+
+    /* ── Armed-triggers notification list: fixed, top-left, flows down ── */
+    #triggers-panel {
+      position: fixed; top: 3.6rem; left: 1rem; z-index: 800;
+      width: 260px; max-width: calc(100vw - 2rem);
+      max-height: calc(100vh - 5rem);
+      display: none;
+    }
+    #triggers-panel.visible { display: flex; }
+    #triggers-panel .panel-header { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+    #triggers-panel .count { color: var(--theme); }
+    #triggers-list { overflow-y: auto; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.45rem; }
+    /* Each armed trigger is a compact notification card showing just its title. */
+    .trigger-row {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.45rem 0.6rem; background: var(--panel);
+      border: 1px solid var(--border); border-left: 3px solid var(--theme);
+      border-radius: 6px; font-size: 0.82em; line-height: 1.3;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+      transition: border-color 0.4s, box-shadow 0.4s, background 0.4s, opacity 0.4s;
+    }
+    .trigger-row .tdot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--theme); box-shadow: 0 0 5px var(--theme); }
+    .trigger-row .tdesc { font-weight: 600; }
+    .trigger-row.tripped { border-left-color: #f0a83c; }
+    .trigger-row.tripped .tdot { background: #f0a83c; box-shadow: 0 0 5px #f0a83c; }
+    /* Flash the card while its trigger has just executed (then it is removed). */
+    .trigger-row.executed {
+      border-left-color: #f0a83c; border-color: #f0a83c;
+      background: rgba(240, 168, 60, 0.16);
+      animation: trig-pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes trig-pulse {
+      0%, 100% { box-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+      50% { box-shadow: 0 0 14px 2px rgba(240, 168, 60, 0.65); }
+    }
+
+    /* ── Toaster (fired-event popups) ── */
+    #toaster {
+      position: fixed; top: 4.2rem; right: 1rem; z-index: 900;
+      display: flex; flex-direction: column; gap: 0.5rem; max-width: 360px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-left: 3px solid var(--theme); border-radius: 6px;
+      padding: 0.6rem 0.8rem; box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+      font-size: 0.85em; line-height: 1.35;
+      opacity: 0; transform: translateX(12px); transition: opacity 0.25s, transform 0.25s;
+    }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.failed { border-left-color: var(--danger); }
+    .toast .t-title { font-weight: 700; display: flex; align-items: center; gap: 0.35rem; }
+    .toast .t-body { color: var(--muted); margin-top: 0.2rem; }
+    .toast.failed .t-body { color: var(--danger); }
+
+    form#composer { display: flex; gap: 0.5rem; }
+    #input {
+      flex: 1; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 0.55rem 0.75rem; font-family: inherit; font-size: inherit;
+    }
+    #input:focus { outline: none; border-color: var(--theme); }
+    button {
+      background: var(--theme); color: var(--on-accent);
+      border: none; border-radius: 4px; font-weight: 600;
+      padding: 0.55rem 1.1rem; cursor: pointer; font-family: inherit; font-size: inherit;
+    }
+    button:hover { background: var(--theme-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Hide backend text until ui-config loads, so defaults never flash. */
+    .ui-pending [data-ui] { visibility: hidden; }
+
+    /* ── Overlays: the login gate, and any dialog an extension adds ── */
+    .overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(13, 18, 26, 0.92); backdrop-filter: blur(6px);
+    }
+    .overlay.hidden { display: none; }
+    .auth-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 2.5rem 3rem; min-width: 340px;
+      display: flex; flex-direction: column; gap: 1.25rem;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    .auth-card h2 { margin: 0; font-size: 1.3rem; font-weight: 600; color: var(--theme); letter-spacing: 0.04em; }
+    .auth-card p { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    .auth-card label {
+      display: block; margin-bottom: 0.3rem; font-size: 0.8rem; color: var(--muted);
+      letter-spacing: 0.05em; text-transform: uppercase;
+    }
+    .auth-card input[type="password"] {
+      width: 100%; padding: 0.6rem 0.8rem; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 4px; color: var(--text);
+      font-family: inherit; font-size: 0.95rem; outline: none;
+    }
+    .auth-card input[type="password"]:focus { border-color: var(--theme); }
+    .auth-card button { font-size: 0.95rem; padding: 0.65rem; }
+    .auth-card .error { font-size: 0.82rem; color: var(--danger); display: none; }
+    .auth-card .error.visible { display: block; }
+  </style>
+</head>
+<body>
+  <!-- Auth overlay -->
+  <div id="auth-overlay" class="overlay">
+    <div class="auth-card">
+      <h2 id="login-title" data-ui>ATLAS</h2>
+      <p id="login-text" data-ui>Enter the password to access the assistant.</p>
+      <div>
+        <label for="password-input">Password</label>
+        <input type="password" id="password-input" placeholder="password"
+               autocomplete="current-password" />
+      </div>
+      <button id="unlock-btn" type="button">Unlock</button>
+      <span id="auth-error" class="error">Incorrect password.</span>
+    </div>
+  </div>
+
+  <!-- Toaster: popups when an event trigger fires -->
+  <div id="toaster"></div>
+
+  <header class="app-header">
+    <span class="title" id="app-title" data-ui>ATLAS</span>
+    <span class="sub" id="app-subtitle" data-ui></span>
+    <span class="spacer"></span>
+    <span class="conn"><span id="status-dot"></span><span id="status-text">connecting…</span></span>
+  </header>
+
+  <main>
+    <div class="panel" style="flex:1;">
+      <div class="panel-header">Conversation</div>
+      <div id="log"></div>
+    </div>
+    <div class="panel" id="triggers-panel">
+      <div class="panel-header">Armed Triggers <span class="count" id="triggers-count"></span></div>
+      <div id="triggers-list"></div>
+    </div>
+    <form id="composer" autocomplete="off">
+      <input id="input" placeholder="" />
+      <button id="send" type="submit">Send</button>
+    </form>
+  </main>
+
+  <script>
+    const log = document.getElementById('log');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const form = document.getElementById('composer');
+    const dot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const authOverlay = document.getElementById('auth-overlay');
+    const passwordInput = document.getElementById('password-input');
+    const unlockBtn = document.getElementById('unlock-btn');
+    const authError = document.getElementById('auth-error');
+    const triggersPanel = document.getElementById('triggers-panel');
+    const triggersList = document.getElementById('triggers-list');
+    const triggersCount = document.getElementById('triggers-count');
+    const toaster = document.getElementById('toaster');
+    const sessionId = 'web-' + Math.random().toString(36).slice(2);
+    let atlasPassword = '';
+    // Event ids already shown as a toast, so we only pop new ones.
+    const seenEvents = new Set();
+    let triggersPrimed = false;
+    // Fire counts and last-fire times, to flash a card right after its trigger fires.
+    const lastFireCount = {};
+    const executedAt = {};
+    const dismissed = new Set();   // triggers removed from the list after firing
+    const EXECUTED_HIGHLIGHT_MS = 6000;
+
+    // ── Backend branding and extensions (GET ui-config) ──
+    let ui = {};
+    const healthHooks = [];
+
+    // The hooks an extension script (UiConfig.extensions) can use.
+    window.ATLAS = {
+      password: () => atlasPassword,       // the unlocked access password
+      onHealth(fn) { healthHooks.push(fn); },  // called with each /health response
+      setStatus(text) { statusText.textContent = text; },
+      refreshHealth: () => pollHealth(),
+    };
+
+    function setText(id, text) {
+      if (text !== undefined && text !== null) document.getElementById(id).textContent = text;
+    }
+
+    function applyUi(cfg) {
+      ui = cfg || {};
+      setText('app-title', ui.title);
+      setText('app-subtitle', ui.subtitle);
+      setText('login-title', ui.login_title);
+      setText('login-text', ui.login_text);
+      input.placeholder = ui.placeholder || 'Ask me something…';
+      // The tab keeps the page's " | AI Assistant" suffix; only the name is the backend's.
+      if (ui.title) document.title = ui.title + ' | AI Assistant';
+      if (ui.background) {
+        const url = String(ui.background).replace(/["\\]/g, '');
+        document.documentElement.style.backgroundImage = 'var(--bg-gradient), url("' + url + '")';
+      }
+      document.documentElement.classList.remove('ui-pending');
+    }
+
+    function hasFeature(name) {
+      return (ui.features || []).includes(name);
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => { console.warn('ATLAS: could not load ' + src); resolve(); };
+        document.head.appendChild(el);
+      });
+    }
+
+    // Resolves once the branding is applied and every extension has loaded.
+    const uiReady = fetch('ui-config')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}))
+      .then((cfg) => {
+        applyUi(cfg);
+        return Promise.all((ui.extensions || []).map(
+          (name) => loadScript('assets/' + encodeURIComponent(name))));
+      });
+
+    // Plain text, except markdown images ![alt](url) rendered as <img>.
+    function appendContent(el, text, who) {
+      if (who !== 'bot') { el.appendChild(document.createTextNode(text)); return; }
+      const re = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+      let last = 0, m;
+      while ((m = re.exec(text)) !== null) {
+        if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const url = m[2];
+        // Only our own charts (reply text can be steered by telemetry), made relative.
+        const chart = /^(?:\.?\/)?(plots\/[\w-]+\.png)$/.exec(url);
+        if (chart) {
+          const img = document.createElement('img');
+          img.className = 'chart';
+          img.alt = m[1] || 'chart';
+          img.src = chart[1];
+          img.onload = () => { log.scrollTop = log.scrollHeight; };
+          el.appendChild(img);
+        } else {
+          el.appendChild(document.createTextNode(m[0]));
+        }
+        last = re.lastIndex;
+      }
+      if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    function addMsg(text, who, extraClass) {
+      const el = document.createElement('div');
+      el.className = 'msg ' + who + (extraClass ? ' ' + extraClass : '');
+      const label = document.createElement('span');
+      label.className = 'who';
+      label.textContent = who === 'user' ? 'You' : 'ATLAS';
+      el.appendChild(label);
+      appendContent(el, text, who);
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+      return el;
+    }
+
+    async function pollHealth() {
+      try {
+        const r = await fetch('health');
+        const d = await r.json();
+        const ok = Boolean(d.connected);
+        dot.className = ok ? 'connected' : 'disconnected';
+        statusText.textContent = d.status_text || (ok ? 'connected' : 'disconnected');
+        for (const fn of healthHooks) {
+          try { fn(d); } catch (e) { console.error('ATLAS: onHealth hook failed', e); }
+        }
+      } catch (e) {
+        dot.className = 'disconnected';
+        statusText.textContent = 'server offline';
+      }
+    }
+
+    // ── Event triggers (active list + fired-event toaster) ──
+    async function pollTriggers() {
+      if (!atlasPassword) return;  // locked: don't keep sending a rejected password
+      try {
+        const r = await fetch('api/triggers', { headers: { 'x-atlas-password': atlasPassword } });
+        if (r.status === 401) { relock(); return; }
+        if (!r.ok) return;
+        const d = await r.json();
+        renderTriggers(d.triggers || []);
+        toastEvents(d.events || []);
+      } catch (e) { /* leave the panel as-is on a transient failure */ }
+    }
+
+    function renderTriggers(triggers) {
+      const now = Date.now();
+      const liveIds = new Set();
+      const visible = [];
+      for (const t of triggers) {
+        liveIds.add(t.id);
+        // Flash on a fire_count increase, but not on first sighting.
+        const count = t.fire_count || 0;
+        if (t.id in lastFireCount && count > lastFireCount[t.id]) {
+          executedAt[t.id] = now;
+        }
+        lastFireCount[t.id] = count;
+        if (dismissed.has(t.id)) continue;
+        const elapsed = executedAt[t.id] ? now - executedAt[t.id] : null;
+        if (elapsed !== null && elapsed >= EXECUTED_HIGHLIGHT_MS) {
+          dismissed.add(t.id);  // highlight shown; drop it from the list now
+          continue;
+        }
+        visible.push({ t, executed: elapsed !== null });
+      }
+
+      triggersPanel.classList.toggle('visible', visible.length > 0);
+      triggersCount.textContent = visible.length ? '· ' + visible.length : '';
+      triggersList.textContent = '';
+      for (const { t, executed } of visible) {
+        const row = document.createElement('div');
+        row.className = 'trigger-row' + (t.armed ? '' : ' tripped') + (executed ? ' executed' : '');
+
+        const dotEl = document.createElement('span');
+        dotEl.className = 'tdot';
+        dotEl.title = executed ? 'executed' : (t.armed ? 'armed, watching' : 'tripped');
+        row.appendChild(dotEl);
+
+        const desc = document.createElement('span');
+        desc.className = 'tdesc';
+        desc.textContent = t.description;
+        row.appendChild(desc);
+
+        triggersList.appendChild(row);
+      }
+      // Forget state for triggers removed on the backend.
+      for (const id of Object.keys(lastFireCount)) {
+        if (!liveIds.has(id)) {
+          delete lastFireCount[id]; delete executedAt[id]; dismissed.delete(id);
+        }
+      }
+    }
+
+    function toastEvents(events) {
+      // Events are newest-first; the first poll only records the backlog.
+      if (!triggersPrimed) {
+        for (const ev of events) seenEvents.add(ev.event_id);
+        triggersPrimed = true;
+        return;
+      }
+      // Oldest-first so the newest ends on top; wait for sending actions to finish.
+      for (const ev of events.slice().reverse()) {
+        if (seenEvents.has(ev.event_id) || ev.status === 'sending') continue;
+        seenEvents.add(ev.event_id);
+        showToast(ev);
+      }
+    }
+
+    function showToast(ev) {
+      const failed = ev.status === 'failed';
+      const el = document.createElement('div');
+      el.className = 'toast' + (failed ? ' failed' : '');
+
+      const title = document.createElement('div');
+      title.className = 't-title';
+      title.textContent = (failed ? '⚠️ ' : '⚡ ') + ev.description;
+      el.appendChild(title);
+
+      const body = document.createElement('div');
+      body.className = 't-body';
+      let line = ev.condition + (ev.value !== null && ev.value !== undefined ? '  (=' + ev.value + ')' : '');
+      if (ev.action) {
+        line += ' → ' + ev.action;
+        if (ev.ack) line += ' · ' + ev.ack;
+        else if (ev.detail) line += ' · ' + ev.detail;
+        else if (ev.status === 'sending') line += ' · sending…';
+      }
+      body.textContent = line;
+      el.appendChild(body);
+
+      toaster.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 300);
+      }, 8000);
+    }
+
+    // ── Auth gate ──
+    // Saved password rejected: forget it and show the login again.
+    function relock() {
+      if (!atlasPassword) return;
+      atlasPassword = '';
+      try { sessionStorage.removeItem('atlas_password'); } catch (e) { /* ignore */ }
+      passwordInput.value = '';
+      authError.textContent = 'The password was not accepted. Sign in again.';
+      authError.classList.add('visible');
+      authOverlay.classList.remove('hidden');
+      passwordInput.focus();
+    }
+
+    async function unlock() {
+      const pw = passwordInput.value;
+      if (!pw) {
+        authError.textContent = 'Please enter a password.';
+        authError.classList.add('visible');
+        return;
+      }
+      unlockBtn.disabled = true;
+      try {
+        const r = await fetch('login', {
+          method: 'POST',
+          headers: { 'x-atlas-password': pw },
+        });
+        if (!r.ok) {
+          try { sessionStorage.removeItem('atlas_password'); } catch (e) { /* ignore */ }
+          authError.textContent = 'Incorrect password.';
+          authError.classList.add('visible');
+          return;
+        }
+        atlasPassword = pw;
+        try { sessionStorage.setItem('atlas_password', pw); } catch (e) { /* ignore */ }
+        authOverlay.classList.add('hidden');
+        startApp();
+      } catch (e) {
+        authError.textContent = 'Server offline. Try again.';
+        authError.classList.add('visible');
+      } finally {
+        unlockBtn.disabled = false;
+      }
+    }
+
+    unlockBtn.addEventListener('click', unlock);
+    passwordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+
+    // Restore a password saved earlier this browser session (survives refresh).
+    let storedPassword = null;
+    try { storedPassword = sessionStorage.getItem('atlas_password'); } catch (e) { /* ignore */ }
+    if (storedPassword) {
+      passwordInput.value = storedPassword;
+      unlock();
+    } else {
+      passwordInput.focus();
+    }
+
+    let appStarted = false;
+    async function startApp() {
+      if (appStarted) return;
+      appStarted = true;
+      await uiReady;
+      pollHealth();
+      setInterval(pollHealth, 4000);
+      if (hasFeature('triggers')) {
+        pollTriggers();
+        setInterval(pollTriggers, 4000);
+      }
+      addMsg(ui.welcome || 'ATLAS online.', 'bot');
+      input.focus();
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      addMsg(text, 'user');
+      input.value = '';
+      sendBtn.disabled = true;
+      const thinking = addMsg('thinking…', 'bot', 'thinking');
+      try {
+        const r = await fetch('chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-atlas-password': atlasPassword },
+          body: JSON.stringify({ message: text, session_id: sessionId }),
+        });
+        const d = await r.json();
+        thinking.remove();
+        addMsg(d.reply || '(no reply)', 'bot');
+        if (r.status === 401) relock();
+      } catch (err) {
+        thinking.remove();
+        addMsg('⚠️ Network error: ' + err, 'bot');
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
